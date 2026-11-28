@@ -1,0 +1,71 @@
+"""Day 1 answering: question -> embed -> hybrid search -> chat model answers from sources only.
+
+Run from the repo root:  python rag/ask.py "VMSS instances unhealthy in East US, what do I check?"
+"""
+import sys
+
+from azure.core.credentials import AzureKeyCredential
+from azure.search.documents import SearchClient
+from azure.search.documents.models import VectorizedQuery
+
+import config
+
+SYSTEM_PROMPT = """You are OpsPilot, an assistant for on-call cloud engineers.
+Rules:
+- Answer ONLY from the numbered sources in the user message.
+- Cite the source number after each step, like [1] or [2].
+- Keep the answer short: numbered steps an engineer can follow.
+- If the sources do not answer the question, reply exactly:
+  "I don't have a runbook for that. Escalate to the owning team."
+- Never invent commands, resource names or numbers."""
+
+
+def retrieve(question: str, client) -> list[dict]:
+    """Hybrid search: keyword match on the text + vector match on the meaning."""
+    vector = config.embed(client, [question])[0]
+    search_client = SearchClient(
+        config.SEARCH_ENDPOINT, config.SEARCH_INDEX, AzureKeyCredential(config.SEARCH_ADMIN_KEY)
+    )
+    results = search_client.search(
+        search_text=question,  # keyword part
+        vector_queries=[VectorizedQuery(  # vector part
+            vector=vector, k_nearest_neighbors=config.TOP_K, fields="content_vector"
+        )],
+        select=["title", "section", "content", "source"],
+        top=config.TOP_K,
+    )
+    return list(results)
+
+
+def answer(question: str, chunks: list[dict], client) -> tuple[str, int]:
+    """Send the question plus the retrieved chunks to the chat model."""
+    sources = "\n\n".join(
+        f"[{n}] {c['source']} ({c['section']})\n{c['content']}" for n, c in enumerate(chunks, start=1)
+    )
+    response = client.chat.completions.create(
+        model=config.CHAT_DEPLOYMENT,  # your deployment name, not the model name
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"Sources:\n{sources}\n\nQuestion: {question}"},
+        ],
+    )
+    return response.choices[0].message.content, response.usage.total_tokens
+
+
+def main() -> None:
+    question = " ".join(sys.argv[1:]).strip() or input("Question: ").strip()
+    client = config.openai_client()
+
+    chunks = retrieve(question, client)
+    print("\nRetrieved chunks (what the model will read):")
+    for n, c in enumerate(chunks, start=1):
+        print(f"  [{n}] score={c['@search.score']:.4f}  {c['source']} -> {c['section']}")
+
+    text, tokens = answer(question, chunks, client)
+    print(f"\nAnswer:\n{text}")
+    print(f"\nSources: {', '.join(sorted({c['source'] for c in chunks}))}")
+    print(f"Tokens used: {tokens}")
+
+
+if __name__ == "__main__":
+    main()
