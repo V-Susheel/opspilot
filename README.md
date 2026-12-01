@@ -2,7 +2,7 @@
 
 An on-call assistant that answers cloud incident questions from runbooks, using retrieval-augmented generation (RAG) on Azure.
 
-**Status:** Day 1 - local RAG over runbooks (Azure OpenAI in Microsoft Foundry + Azure AI Search, hybrid search, cited answers).
+**Status:** Day 2 - FastAPI web API in a Docker container; Azure resources defined in Terraform.
 
 ## How it works
 1. `rag/ingest.py` splits each runbook into one chunk per section, embeds each chunk with `text-embedding-3-small`, and stores text + vector in Azure AI Search.
@@ -18,9 +18,26 @@ python rag/ingest.py
 python rag/ask.py "VMSS instances unhealthy, what do I check?"
 ```
 
+## Run as a container
+```
+docker build -t opspilot-api:0.2 .
+docker run --rm -p 8000:8000 --env-file .env opspilot-api:0.2
+```
+Open http://localhost:8000/docs and try `POST /ask`.
+
+## Infrastructure (Terraform)
+```
+cd infra
+$env:ARM_SUBSCRIPTION_ID = (az account show --query id -o tsv)
+terraform init
+terraform plan -out tfplan
+terraform apply tfplan
+./write-env.ps1      # writes ../.env from Terraform outputs
+```
+
 ## Roadmap
 - [x] Day 1: local RAG with cited answers
-- [ ] Day 2: Docker + Terraform
+- [x] Day 2: FastAPI + Docker + Terraform
 - [ ] Day 3: AKS with Helm and workload identity (no keys)
 - [ ] Day 4: GitHub Actions CI/CD with OIDC
 - [ ] Day 5: App Insights, KQL dashboards, answer-quality checks

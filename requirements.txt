@@ -1,3 +1,5 @@
 openai>=1.60
 azure-search-documents>=11.6
 python-dotenv>=1.0
+fastapi>=0.115
+uvicorn[standard]>=0.30

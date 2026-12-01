@@ -29,7 +29,7 @@ def retrieve(question: str, client) -> list[dict]:
     results = search_client.search(
         search_text=question,  # keyword part
         vector_queries=[VectorizedQuery(  # vector part
-            vector=vector, k_nearest_neighbors=config.TOP_K, fields="content_vector"
+            vector=vector, k_nearest_neighbors=50, fields="content_vector"  # wide net, then RRF picks top 3
         )],
         select=["title", "section", "content", "source"],
         top=config.TOP_K,

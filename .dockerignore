@@ -1,0 +1,9 @@
+# Keep secrets and local files out of the image
+.env
+.venv/
+.git/
+.vscode/
+__pycache__/
+*.pyc
+infra/
+runbooks/

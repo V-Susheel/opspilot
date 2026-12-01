@@ -1,0 +1,4 @@
+# Change the suffix to something unique to you (letters and digits only).
+suffix          = "sv1201"
+location        = "eastus2"
+search_location = "centralus"

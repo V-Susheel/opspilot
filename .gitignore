@@ -5,3 +5,13 @@
 .venv/
 __pycache__/
 *.pyc
+
+# editor
+.vscode/
+
+# terraform: state files contain your keys in plain text
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
