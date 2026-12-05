@@ -1,0 +1,50 @@
+# Runs the container and keeps the requested number of copies (pods) alive.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot
+  labels:
+    app: opspilot
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: opspilot
+  template:
+    metadata:
+      labels:
+        app: opspilot
+        azure.workload.identity/use: "true"   # asks AKS to inject the identity token
+      annotations:
+        # Restart the pods automatically when the settings change
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: opspilot
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: api
+          image: "{{ required "image.repository is required" .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: opspilot-config
+          readinessProbe:          # "ready for traffic?"
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:           # "still alive? if not, restart me"
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false

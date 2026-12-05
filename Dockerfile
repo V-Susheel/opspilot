@@ -15,9 +15,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # 5. Copy the application code
 COPY rag/ .
 
-# 6. Run as a normal user, not root (AKS security policies expect this)
-RUN useradd --create-home appuser
-USER appuser
+# 6. Run as a normal user, not root. A numeric ID lets Kubernetes verify it is not root.
+RUN useradd --create-home --uid 10001 appuser
+USER 10001
 
 # 7. Document the port and start the web server
 EXPOSE 8000

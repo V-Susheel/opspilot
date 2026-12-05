@@ -4,7 +4,6 @@ Run from the repo root:  python rag/ask.py "VMSS instances unhealthy in East US,
 """
 import sys
 
-from azure.core.credentials import AzureKeyCredential
 from azure.search.documents import SearchClient
 from azure.search.documents.models import VectorizedQuery
 
@@ -23,9 +22,7 @@ Rules:
 def retrieve(question: str, client) -> list[dict]:
     """Hybrid search: keyword match on the text + vector match on the meaning."""
     vector = config.embed(client, [question])[0]
-    search_client = SearchClient(
-        config.SEARCH_ENDPOINT, config.SEARCH_INDEX, AzureKeyCredential(config.SEARCH_ADMIN_KEY)
-    )
+    search_client = SearchClient(config.SEARCH_ENDPOINT, config.SEARCH_INDEX, config.search_credential())
     results = search_client.search(
         search_text=question,  # keyword part
         vector_queries=[VectorizedQuery(  # vector part

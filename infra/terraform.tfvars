@@ -2,3 +2,4 @@
 suffix          = "sv1201"
 location        = "eastus2"
 search_location = "centralus"
+aks_node_size = "Standard_D2s_v6"

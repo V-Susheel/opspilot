@@ -2,6 +2,8 @@ locals {
   rg_name     = "rg-opspilot-dev"
   ai_name     = "opspilot-ai-${var.suffix}"
   search_name = "opspilot-search-${var.suffix}"
+  acr_name    = "acropspilot${var.suffix}" # registry names allow letters and digits only
+  aks_name    = "aks-opspilot-${var.suffix}"
 
   tags = {
     project    = "opspilot"
@@ -19,13 +21,17 @@ resource "azurerm_resource_group" "rg" {
 
 # 2. Foundry resource (kind AIServices): hosts the model deployments
 resource "azurerm_cognitive_account" "ai" {
-  name                  = local.ai_name
-  location              = azurerm_resource_group.rg.location
-  resource_group_name   = azurerm_resource_group.rg.name
-  kind                  = "AIServices"
-  sku_name              = "S0"
-  custom_subdomain_name = local.ai_name # gives the resource its own endpoint URL
-  tags                  = local.tags
+  name                       = local.ai_name
+  location                   = azurerm_resource_group.rg.location
+  resource_group_name        = azurerm_resource_group.rg.name
+  kind                       = "AIServices"
+  sku_name                   = "S0"
+  custom_subdomain_name      = local.ai_name # gives the resource its own endpoint URL
+  project_management_enabled = true          # added: the Foundry portal turned this on
+  tags                       = local.tags
+  identity { # added: the Foundry portal added this
+    type = "SystemAssigned"
+  }
 }
 
 # 3a. Chat model deployment
@@ -72,4 +78,8 @@ resource "azurerm_search_service" "search" {
   location            = var.search_location
   sku                 = "free"
   tags                = local.tags
+
+  # Accept both API keys (your laptop) and Entra ID tokens (the app on AKS)
+  local_authentication_enabled = true
+  authentication_failure_mode  = "http401WithBearerChallenge"
 }

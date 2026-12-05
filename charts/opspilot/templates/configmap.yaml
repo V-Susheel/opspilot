@@ -1,0 +1,9 @@
+# Non-secret settings. Each key becomes an environment variable in the container.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opspilot-config
+data:
+{{- range $key, $value := .Values.config }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

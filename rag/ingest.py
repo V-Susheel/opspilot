@@ -6,7 +6,6 @@ Safe to re-run: it deletes and rebuilds the index each time.
 import pathlib
 import re
 
-from azure.core.credentials import AzureKeyCredential
 from azure.core.exceptions import ResourceNotFoundError
 from azure.search.documents import SearchClient
 from azure.search.documents.indexes import SearchIndexClient
@@ -81,7 +80,7 @@ def build_index() -> SearchIndex:
 
 
 def main() -> None:
-    credential = AzureKeyCredential(config.SEARCH_ADMIN_KEY)
+    credential = config.search_credential()
     index_client = SearchIndexClient(config.SEARCH_ENDPOINT, credential)
 
     # Recreate the index so a re-run always starts clean.

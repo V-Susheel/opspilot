@@ -28,3 +28,20 @@ output "search_admin_key" {
   value     = azurerm_search_service.search.primary_key
   sensitive = true
 }
+
+# Day 3 outputs
+output "acr_login_server" {
+  value = azurerm_container_registry.acr.login_server
+}
+
+output "aks_name" {
+  value = azurerm_kubernetes_cluster.aks.name
+}
+
+output "app_identity_client_id" {
+  value = azurerm_user_assigned_identity.app.client_id
+}
+
+output "tenant_id" {
+  value = data.azurerm_client_config.current.tenant_id
+}

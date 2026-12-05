@@ -20,3 +20,9 @@ variable "chat_model_version" {
   type        = string
   default     = "2025-08-07"
 }
+
+variable "aks_node_size" {
+  description = "VM size for the single AKS node (2 vCPU, 8 GB)"
+  type        = string
+  default     = "Standard_D2s_v5"
+}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: opspilot
+description: OpsPilot on-call runbook assistant (FastAPI + RAG)
+type: application
+version: 0.1.0      # version of this chart
+appVersion: "0.3"   # version of the app image

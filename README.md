@@ -2,7 +2,7 @@
 
 An on-call assistant that answers cloud incident questions from runbooks, using retrieval-augmented generation (RAG) on Azure.
 
-**Status:** Day 2 - FastAPI web API in a Docker container; Azure resources defined in Terraform.
+**Status:** Day 3 - running on AKS, image in Azure Container Registry, deployed with Helm, keyless access to Azure OpenAI and AI Search via workload identity.
 
 ## How it works
 1. `rag/ingest.py` splits each runbook into one chunk per section, embeds each chunk with `text-embedding-3-small`, and stores text + vector in Azure AI Search.
@@ -35,10 +35,21 @@ terraform apply tfplan
 ./write-env.ps1      # writes ../.env from Terraform outputs
 ```
 
+## Deploy to AKS
+```
+cd infra; terraform apply
+$ACR = terraform output -raw acr_login_server
+az acr login --name $ACR.Split('.')[0]
+cd ..; docker build -t "$ACR/opspilot-api:0.3" .; docker push "$ACR/opspilot-api:0.3"
+az aks get-credentials -g rg-opspilot-dev -n <aks name>
+helm upgrade --install opspilot ./charts/opspilot -n opspilot --create-namespace --set ...
+kubectl -n opspilot port-forward svc/opspilot 8080:80
+```
+
 ## Roadmap
 - [x] Day 1: local RAG with cited answers
 - [x] Day 2: FastAPI + Docker + Terraform
-- [ ] Day 3: AKS with Helm and workload identity (no keys)
+- [x] Day 3: AKS with Helm and workload identity (no keys)
 - [ ] Day 4: GitHub Actions CI/CD with OIDC
 - [ ] Day 5: App Insights, KQL dashboards, answer-quality checks
 - [ ] ML: anomaly detection + incident triage with MLflow

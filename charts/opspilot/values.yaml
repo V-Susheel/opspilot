@@ -1,0 +1,28 @@
+# Default settings for the chart. Real values are passed with --set at install time (Step 7).
+
+replicaCount: 1
+
+image:
+  repository: ""        # e.g. acropspilotsv1128.azurecr.io/opspilot-api
+  tag: "0.3"
+  pullPolicy: IfNotPresent
+
+# Client ID of the app's managed identity (Terraform output app_identity_client_id)
+workloadIdentity:
+  clientId: ""
+
+# Non-secret settings, passed to the container as environment variables.
+# There are no keys here: on AKS the app signs in with workload identity.
+config:
+  AZURE_OPENAI_ENDPOINT: ""
+  CHAT_DEPLOYMENT: gpt-5-mini
+  EMBEDDING_DEPLOYMENT: text-embedding-3-small
+  SEARCH_ENDPOINT: ""
+  SEARCH_INDEX: runbooks
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
