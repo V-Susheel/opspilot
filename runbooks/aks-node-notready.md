@@ -18,7 +18,7 @@ Severity: Sev2
 3. Check the node pool's VM scale set for instance health in the node resource group.
 4. Check Azure Service Health for platform events in the region.
 
-## Fix
+## Fixes
 1. Cordon and drain the node: `kubectl cordon <node>` then `kubectl drain <node> --ignore-daemonsets --delete-emptydir-data`.
 2. Restart or reimage the node's VMSS instance.
 3. If the problem repeats, scale the node pool up and remove the bad node.
