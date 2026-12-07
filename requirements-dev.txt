@@ -1,0 +1,5 @@
+# Tools used only for testing and linting (not installed in the Docker image)
+-r requirements.txt
+pytest>=8.0
+httpx>=0.27
+ruff>=0.6

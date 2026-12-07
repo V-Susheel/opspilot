@@ -1,8 +1,10 @@
 # OpsPilot
 
+![CI/CD](https://github.com/V-Susheel/opspilot/actions/workflows/ci-cd.yml/badge.svg)
+
 An on-call assistant that answers cloud incident questions from runbooks, using retrieval-augmented generation (RAG) on Azure.
 
-**Status:** Day 3 - running on AKS, image in Azure Container Registry, deployed with Helm, keyless access to Azure OpenAI and AI Search via workload identity.
+**Status:** Day 4 - CI/CD with GitHub Actions (tests, build, push, approved deploy, smoke test) signing in to Azure with OIDC. Day 3 - running on AKS, image in Azure Container Registry, deployed with Helm, keyless access to Azure OpenAI and AI Search via workload identity.
 
 ## How it works
 1. `rag/ingest.py` splits each runbook into one chunk per section, embeds each chunk with `text-embedding-3-small`, and stores text + vector in Azure AI Search.
@@ -50,7 +52,7 @@ kubectl -n opspilot port-forward svc/opspilot 8080:80
 - [x] Day 1: local RAG with cited answers
 - [x] Day 2: FastAPI + Docker + Terraform
 - [x] Day 3: AKS with Helm and workload identity (no keys)
-- [ ] Day 4: GitHub Actions CI/CD with OIDC
+- [x] Day 4: GitHub Actions CI/CD with OIDC
 - [ ] Day 5: App Insights, KQL dashboards, answer-quality checks
 - [ ] ML: anomaly detection + incident triage with MLflow
 

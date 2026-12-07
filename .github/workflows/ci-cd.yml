@@ -1,0 +1,145 @@
+# Day 4: test every change; on main, build the image, push it to ACR, and deploy to AKS after approval.
+name: CI/CD
+
+on:
+  pull_request:          # every pull request into main: test only
+    branches: [main]
+  push:                  # every merge to main: test, build, deploy
+    branches: [main]
+  workflow_dispatch:     # a "Run workflow" button for manual runs
+
+permissions:
+  contents: read         # by default, jobs may only read the repo
+
+env:
+  IMAGE_NAME: opspilot-api
+
+jobs:
+  # ---------- Job 1: CI. Runs for pull requests and for main ----------
+  test:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install packages
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check rag tests
+
+      - name: Unit tests (pytest)
+        run: pytest -q
+
+      - uses: azure/setup-helm@v4
+
+      - name: Check the Helm chart
+        run: >
+          helm lint charts/opspilot
+          --set image.repository=example.azurecr.io/opspilot-api
+          --set workloadIdentity.clientId=00000000-0000-0000-0000-000000000000
+
+      - name: Check the Docker image builds
+        run: docker build -t opspilot-api:ci .
+
+  # ---------- Job 2: build and push. Only on main ----------
+  build-push:
+    name: Build and push image
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write    # lets this job ask GitHub for an OIDC token to sign in to Azure
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Image tag = short commit ID
+        id: tag
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Sign in to Azure (OIDC, no stored password)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push to ACR
+        env:
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          az acr login --name "${ACR_LOGIN_SERVER%%.*}"
+          docker build -t "$ACR_LOGIN_SERVER/$IMAGE_NAME:$TAG" .
+          docker push "$ACR_LOGIN_SERVER/$IMAGE_NAME:$TAG"
+
+  # ---------- Job 3: deploy. Waits for your approval ----------
+  deploy:
+    name: Deploy to AKS
+    needs: build-push
+    runs-on: ubuntu-latest
+    environment: production     # the approval gate (Settings > Environments)
+    concurrency: deploy-production
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      TAG: ${{ needs.build-push.outputs.tag }}
+      ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
+      RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+      AKS_NAME: ${{ vars.AKS_NAME }}
+      APP_CLIENT_ID: ${{ vars.APP_CLIENT_ID }}
+      OPENAI_ENDPOINT: ${{ vars.OPENAI_ENDPOINT }}
+      SEARCH_ENDPOINT: ${{ vars.SEARCH_ENDPOINT }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Sign in to Azure (OIDC, no stored password)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: azure/setup-helm@v4
+      - uses: azure/setup-kubectl@v4
+
+      - name: Check the cluster is running
+        run: |
+          state=$(az aks show -g "$RESOURCE_GROUP" -n "$AKS_NAME" --query powerState.code -o tsv)
+          echo "Cluster power state: $state"
+          if [ "$state" != "Running" ]; then
+            echo "::error::AKS is $state. Run 'az aks start' on your laptop, then re-run this job."
+            exit 1
+          fi
+
+      - name: Connect kubectl to the cluster
+        run: az aks get-credentials -g "$RESOURCE_GROUP" -n "$AKS_NAME" --overwrite-existing
+
+      - name: Deploy with Helm
+        run: |
+          helm upgrade --install opspilot ./charts/opspilot \
+            --namespace opspilot --create-namespace \
+            --set image.repository="$ACR_LOGIN_SERVER/$IMAGE_NAME" \
+            --set image.tag="$TAG" \
+            --set workloadIdentity.clientId="$APP_CLIENT_ID" \
+            --set config.AZURE_OPENAI_ENDPOINT="$OPENAI_ENDPOINT" \
+            --set config.SEARCH_ENDPOINT="$SEARCH_ENDPOINT" \
+            --set config.APP_VERSION="$TAG" \
+            --wait --timeout 5m
+
+      - name: Smoke test /health from inside the cluster
+        run: |
+          kubectl -n opspilot run smoke-test --rm -i --restart=Never --image=curlimages/curl -- \
+            curl -sf http://opspilot/health | tee health.txt
+          grep -q "identity (no keys)" health.txt
+          grep -q "$TAG" health.txt
+          echo "Smoke test passed: version $TAG is live and uses workload identity."
