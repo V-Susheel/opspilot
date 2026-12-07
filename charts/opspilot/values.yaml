@@ -19,6 +19,7 @@ config:
   EMBEDDING_DEPLOYMENT: text-embedding-3-small
   SEARCH_ENDPOINT: ""
   SEARCH_INDEX: runbooks
+  APP_VERSION: dev       # the pipeline sets this to the Git commit it deployed
 
 resources:
   requests:

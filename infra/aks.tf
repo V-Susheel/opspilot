@@ -25,6 +25,10 @@ resource "azurerm_kubernetes_cluster" "aks" {
     vm_size         = var.aks_node_size
     node_count      = 1
     os_disk_size_gb = 64
+
+    upgrade_settings {
+      max_surge = "10%" # Azure's default; declared so Terraform stops trying to remove it
+    }
   }
 
   identity {
