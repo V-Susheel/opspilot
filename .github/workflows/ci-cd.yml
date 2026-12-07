@@ -136,10 +136,18 @@ jobs:
             --set config.APP_VERSION="$TAG" \
             --wait --timeout 5m
 
-      - name: Smoke test /health from inside the cluster
+      - name: Smoke test /health through the Service
         run: |
-          kubectl -n opspilot run smoke-test --rm -i --restart=Never --image=curlimages/curl -- \
-            curl -sf http://opspilot/health | tee health.txt
-          grep -q "identity (no keys)" health.txt
-          grep -q "$TAG" health.txt
+          kubectl -n opspilot delete pod smoke-test --ignore-not-found
+          kubectl -n opspilot run smoke-test --restart=Never --image=curlimages/curl -- \
+            curl -sS --max-time 10 http://opspilot/health
+          for i in $(seq 1 30); do
+            phase=$(kubectl -n opspilot get pod smoke-test -o jsonpath='{.status.phase}')
+            if [ "$phase" = "Succeeded" ] || [ "$phase" = "Failed" ]; then break; fi
+            sleep 2
+          done
+          kubectl -n opspilot logs smoke-test | tee health.txt
+          kubectl -n opspilot delete pod smoke-test
+          grep -q "identity (no keys)" health.txt || { echo "::error::/health does not report identity sign-in"; exit 1; }
+          grep -q "$TAG" health.txt || { echo "::error::/health does not report version $TAG"; exit 1; }
           echo "Smoke test passed: version $TAG is live and uses workload identity."
