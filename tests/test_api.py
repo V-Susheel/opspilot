@@ -36,3 +36,7 @@ def test_ask_returns_answer_and_sources(monkeypatch):
 def test_too_short_question_is_rejected():
     response = client.post("/ask", json={"question": "hi"})
     assert response.status_code == 422
+
+
+def test_health_reports_telemetry_off_without_connection_string():
+    assert client.get("/health").json()["telemetry"] == "off"

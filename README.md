@@ -4,7 +4,7 @@
 
 An on-call assistant that answers cloud incident questions from runbooks, using retrieval-augmented generation (RAG) on Azure.
 
-**Status:** Day 4 - CI/CD with GitHub Actions (tests, build, push, approved deploy, smoke test) signing in to Azure with OIDC. Day 3 - running on AKS, image in Azure Container Registry, deployed with Helm, keyless access to Azure OpenAI and AI Search via workload identity.
+**Status:** Day 5 - Application Insights tracing (latency, tokens, fallback rate) with keyless ingestion, KQL workbook, and an answer-quality gate in CI/CD. Day 4 - CI/CD with GitHub Actions (tests, build, push, approved deploy, smoke test) signing in to Azure with OIDC. Day 3 - running on AKS, image in Azure Container Registry, deployed with Helm, keyless access to Azure OpenAI and AI Search via workload identity.
 
 ## How it works
 1. `rag/ingest.py` splits each runbook into one chunk per section, embeds each chunk with `text-embedding-3-small`, and stores text + vector in Azure AI Search.
@@ -53,7 +53,7 @@ kubectl -n opspilot port-forward svc/opspilot 8080:80
 - [x] Day 2: FastAPI + Docker + Terraform
 - [x] Day 3: AKS with Helm and workload identity (no keys)
 - [x] Day 4: GitHub Actions CI/CD with OIDC
-- [ ] Day 5: App Insights, KQL dashboards, answer-quality checks
+- [x] Day 5: App Insights, KQL dashboards, answer-quality checks
 - [ ] ML: anomaly detection + incident triage with MLflow
 
 All runbooks in this repo are synthetic samples written for this project.

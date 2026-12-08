@@ -10,4 +10,4 @@ target-version = "py312"
 select = ["E", "F", "I"]   # pycodestyle errors, pyflakes (bugs), import order
 
 [tool.ruff.lint.isort]
-known-first-party = ["config", "ask", "ingest", "api"]
+known-first-party = ["config", "ask", "ingest", "api", "telemetry", "evaluate"]

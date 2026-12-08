@@ -46,8 +46,13 @@ def azure_credential():
     """One shared Entra ID credential. On AKS it uses workload identity; on a laptop, your az login."""
     global _credential
     if _credential is None:
-        from azure.identity import DefaultAzureCredential
-        _credential = DefaultAzureCredential()
+        if os.getenv("OPSPILOT_AUTH") == "cli":
+            # In GitHub Actions: use the identity that azure/login signed in with, nothing else
+            from azure.identity import AzureCliCredential
+            _credential = AzureCliCredential()
+        else:
+            from azure.identity import DefaultAzureCredential
+            _credential = DefaultAzureCredential()
     return _credential
 
 
