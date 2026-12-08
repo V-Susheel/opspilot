@@ -20,6 +20,7 @@ config:
   SEARCH_ENDPOINT: ""
   SEARCH_INDEX: runbooks
   APP_VERSION: dev       # the pipeline sets this to the Git commit it deployed
+  APPLICATIONINSIGHTS_CONNECTION_STRING: ""   # empty = telemetry off; the pipeline sets it
 
 resources:
   requests:

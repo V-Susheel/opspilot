@@ -1,0 +1,16 @@
+[
+  {"question": "VMSS instances unhealthy in East US, what do I check?", "expect": "vmss-unhealthy-instances.md"},
+  {"question": "Key Vault returns 403 Forbidden when my app reads a certificate", "expect": "keyvault-access-denied.md"},
+  {"question": "My Kubernetes worker machine went dead and pods are stuck terminating", "expect": "aks-node-notready.md"},
+  {"question": "Pod keeps restarting with CrashLoopBackOff after the last deploy", "expect": "aks-pod-crashloopbackoff.md"},
+  {"question": "Users see 502 errors on the public website", "expect": "app-gateway-502.md"},
+  {"question": "nslookup gives a public IP for my blob storage", "expect": "private-endpoint-dns.md"},
+  {"question": "Function App cannot get a token from its managed identity", "expect": "function-app-managed-identity-token.md"},
+  {"question": "Blob upload fails with AuthorizationPermissionMismatch", "expect": "storage-account-403.md"},
+  {"question": "Release stuck waiting at canary and nobody approved it", "expect": "pipeline-deployment-stuck.md"},
+  {"question": "CPU on the VM is pinned above 90 percent", "expect": "vm-high-cpu.md"},
+  {"question": "Server is running out of RAM and the app keeps getting slower", "expect": "vm-high-memory.md"},
+  {"question": "How do I reset a user's MFA in Entra ID?", "expect": "fallback"},
+  {"question": "What is the best pizza place in Houston?", "expect": "fallback"},
+  {"question": "SAP HANA backup job failed overnight, what should I do?", "expect": "fallback"}
+]

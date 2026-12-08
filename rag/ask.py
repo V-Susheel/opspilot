@@ -9,13 +9,15 @@ from azure.search.documents.models import VectorizedQuery
 
 import config
 
-SYSTEM_PROMPT = """You are OpsPilot, an assistant for on-call cloud engineers.
+FALLBACK = "I don't have a runbook for that. Escalate to the owning team."
+
+SYSTEM_PROMPT = f"""You are OpsPilot, an assistant for on-call cloud engineers.
 Rules:
 - Answer ONLY from the numbered sources in the user message.
 - Cite the source number after each step, like [1] or [2].
 - Keep the answer short: numbered steps an engineer can follow.
 - If the sources do not answer the question, reply exactly:
-  "I don't have a runbook for that. Escalate to the owning team."
+  "{FALLBACK}"
 - Never invent commands, resource names or numbers."""
 
 

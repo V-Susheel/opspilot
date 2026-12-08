@@ -1,4 +1,4 @@
-# Day 4: test every change; on main, build the image, push it to ACR, and deploy to AKS after approval.
+# Test every change; on main, build and push the image, check answer quality, and deploy to AKS after approval.
 name: CI/CD
 
 on:
@@ -81,10 +81,46 @@ jobs:
           docker build -t "$ACR_LOGIN_SERVER/$IMAGE_NAME:$TAG" .
           docker push "$ACR_LOGIN_SERVER/$IMAGE_NAME:$TAG"
 
-  # ---------- Job 3: deploy. Waits for your approval ----------
+  # ---------- Job 3: answer-quality gate. Only on main ----------
+  eval:
+    name: Answer quality check
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install packages
+        run: pip install -r requirements.txt
+
+      - name: Sign in to Azure (OIDC, no stored password)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Run real questions and score the answers
+        env:
+          OPSPILOT_AUTH: cli          # use the identity azure/login signed in with
+          AZURE_OPENAI_ENDPOINT: ${{ vars.OPENAI_ENDPOINT }}
+          SEARCH_ENDPOINT: ${{ vars.SEARCH_ENDPOINT }}
+          CHAT_DEPLOYMENT: gpt-5-mini
+          EMBEDDING_DEPLOYMENT: text-embedding-3-small
+        run: python rag/evaluate.py
+
+  # ---------- Job 4: deploy. Waits for your approval ----------
   deploy:
     name: Deploy to AKS
-    needs: build-push
+    needs: [build-push, eval]
     runs-on: ubuntu-latest
     environment: production     # the approval gate (Settings > Environments)
     concurrency: deploy-production
@@ -99,6 +135,7 @@ jobs:
       APP_CLIENT_ID: ${{ vars.APP_CLIENT_ID }}
       OPENAI_ENDPOINT: ${{ vars.OPENAI_ENDPOINT }}
       SEARCH_ENDPOINT: ${{ vars.SEARCH_ENDPOINT }}
+      APPINSIGHTS_CONNECTION_STRING: ${{ vars.APPINSIGHTS_CONNECTION_STRING }}
     steps:
       - uses: actions/checkout@v6
 
@@ -134,6 +171,7 @@ jobs:
             --set config.AZURE_OPENAI_ENDPOINT="$OPENAI_ENDPOINT" \
             --set config.SEARCH_ENDPOINT="$SEARCH_ENDPOINT" \
             --set config.APP_VERSION="$TAG" \
+            --set-string config.APPLICATIONINSIGHTS_CONNECTION_STRING="$APPINSIGHTS_CONNECTION_STRING" \
             --wait --timeout 5m
 
       - name: Smoke test /health through the Service
@@ -150,4 +188,5 @@ jobs:
           kubectl -n opspilot delete pod smoke-test
           grep -q "identity (no keys)" health.txt || { echo "::error::/health does not report identity sign-in"; exit 1; }
           grep -q "$TAG" health.txt || { echo "::error::/health does not report version $TAG"; exit 1; }
-          echo "Smoke test passed: version $TAG is live and uses workload identity."
+          grep -q '"telemetry":"on"' health.txt || { echo "::error::/health reports telemetry off"; exit 1; }
+          echo "Smoke test passed: version $TAG is live, uses workload identity, and sends telemetry."
