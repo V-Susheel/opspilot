@@ -57,3 +57,12 @@ kubectl -n opspilot port-forward svc/opspilot 8080:80
 - [ ] ML: anomaly detection + incident triage with MLflow
 
 All runbooks in this repo are synthetic samples written for this project.
+Day 5 workbook images:
+<img width="517" height="335" alt="image" src="https://github.com/user-attachments/assets/9ef2570d-bcea-480c-a9ef-1ef3317a9aaf" />
+
+<img width="518" height="295" alt="image" src="https://github.com/user-attachments/assets/5391dacc-4ba1-42a5-8fcd-c9bd0081b021" />
+
+<img width="506" height="295" alt="image" src="https://github.com/user-attachments/assets/0513d74d-ecf0-4570-92cb-35e5e90ad7af" />
+
+
+
