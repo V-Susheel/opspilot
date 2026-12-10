@@ -4,7 +4,7 @@
 
 An on-call assistant that answers cloud incident questions from runbooks, using retrieval-augmented generation (RAG) on Azure.
 
-**Status:** Day 5 - Application Insights tracing (latency, tokens, fallback rate) with keyless ingestion, KQL workbook, and an answer-quality gate in CI/CD. Day 4 - CI/CD with GitHub Actions (tests, build, push, approved deploy, smoke test) signing in to Azure with OIDC. Day 3 - running on AKS, image in Azure Container Registry, deployed with Helm, keyless access to Azure OpenAI and AI Search via workload identity.
+**Status:** Day 6 - ML: incident triage classifier (text to owning team) and node-metrics anomaly detector, tracked and registered with MLflow in Azure Machine Learning, retrained and quality-gated in CI/CD, served at /triage and /anomaly and handed over to the RAG answer. Day 5 - Application Insights tracing (latency, tokens, fallback rate) with keyless ingestion, KQL workbook, and an answer-quality gate in CI/CD. Day 4 - CI/CD with GitHub Actions (tests, build, push, approved deploy, smoke test) signing in to Azure with OIDC. Day 3 - running on AKS, image in Azure Container Registry, deployed with Helm, keyless access to Azure OpenAI and AI Search via workload identity.
 
 ## How it works
 1. `rag/ingest.py` splits each runbook into one chunk per section, embeds each chunk with `text-embedding-3-small`, and stores text + vector in Azure AI Search.
@@ -47,6 +47,14 @@ az aks get-credentials -g rg-opspilot-dev -n <aks name>
 helm upgrade --install opspilot ./charts/opspilot -n opspilot --create-namespace --set ...
 kubectl -n opspilot port-forward svc/opspilot 8080:80
 ```
+## ML (Day 6)
+```
+pip install -r requirements-ml.txt
+python ml/simulate.py          # synthetic node metrics + incident tickets into data/
+python ml/train_triage.py      # trains, checks the quality bar, saves models/triage.joblib
+python ml/train_anomaly.py     # same for models/anomaly.joblib
+mlflow ui --backend-store-uri sqlite:///mlflow.db    # local run history at http://localhost:5000
+```
 
 ## Roadmap
 - [x] Day 1: local RAG with cited answers
@@ -54,15 +62,28 @@ kubectl -n opspilot port-forward svc/opspilot 8080:80
 - [x] Day 3: AKS with Helm and workload identity (no keys)
 - [x] Day 4: GitHub Actions CI/CD with OIDC
 - [x] Day 5: App Insights, KQL dashboards, answer-quality checks
-- [ ] ML: anomaly detection + incident triage with MLflow
+- [x] ML: anomaly detection + incident triage with MLflow
 
 All runbooks in this repo are synthetic samples written for this project.
 Day 5 workbook images:
 <img width="517" height="335" alt="image" src="https://github.com/user-attachments/assets/9ef2570d-bcea-480c-a9ef-1ef3317a9aaf" />
 
+## Machine learning jobs compare
+
+<img width="478" height="257" alt="image" src="https://github.com/user-attachments/assets/4df38c5a-dd6b-45ce-89a6-a05f0c14ec5f" />
+
+<img width="472" height="206" alt="image" src="https://github.com/user-attachments/assets/aa223674-706a-4d33-ad5c-21d3d003d321" />
+
+
+
+## Monitoring in Application Insights
+
 <img width="518" height="295" alt="image" src="https://github.com/user-attachments/assets/5391dacc-4ba1-42a5-8fcd-c9bd0081b021" />
 
 <img width="506" height="295" alt="image" src="https://github.com/user-attachments/assets/0513d74d-ecf0-4570-92cb-35e5e90ad7af" />
+
+<img width="710" height="365" alt="image" src="https://github.com/user-attachments/assets/dd6a029b-3759-48b6-9e75-66fce4a9fe74" />
+
 
 
 
