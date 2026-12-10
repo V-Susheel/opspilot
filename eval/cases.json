@@ -10,6 +10,7 @@
   {"question": "Release stuck waiting at canary and nobody approved it", "expect": "pipeline-deployment-stuck.md"},
   {"question": "CPU on the VM is pinned above 90 percent", "expect": "vm-high-cpu.md"},
   {"question": "Server is running out of RAM and the app keeps getting slower", "expect": "vm-high-memory.md"},
+  {"question": "The VM disk is almost full", "expect": "vm-disk-full.md"},
   {"question": "How do I reset a user's MFA in Entra ID?", "expect": "fallback"},
   {"question": "What is the best pizza place in Houston?", "expect": "fallback"},
   {"question": "SAP HANA backup job failed overnight, what should I do?", "expect": "fallback"}

@@ -12,8 +12,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# 5. Copy the application code
+# 5. Copy the application code, and the trained models (Day 6; the folder may hold only .gitkeep)
 COPY rag/ .
+COPY models/ ./models/
 
 # 6. Run as a normal user, not root. A numeric ID lets Kubernetes verify it is not root.
 RUN useradd --create-home --uid 10001 appuser

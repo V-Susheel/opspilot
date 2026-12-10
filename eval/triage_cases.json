@@ -1,0 +1,14 @@
+[
+  {"text": "Checkout site throwing 502s for about half of the requests since 9am", "category": "networking"},
+  {"text": "nslookup for our SQL private link name comes back with a public address", "category": "networking"},
+  {"text": "Two of the three AKS nodes show NotReady and workloads are not rescheduling", "category": "kubernetes"},
+  {"text": "Payment API pod restarts every few minutes, logs show it exits with code 1", "category": "kubernetes"},
+  {"text": "The reporting VM has been at 98% CPU for an hour, RDP is barely usable", "category": "compute"},
+  {"text": "Scale set instances keep failing the health probe after the image update", "category": "compute"},
+  {"text": "Function app gets 403 when it reads the connection string secret from Key Vault", "category": "identity"},
+  {"text": "Service principal client secret expired overnight and the sync job cannot sign in", "category": "identity"},
+  {"text": "Nightly export fails writing to the blob container with AuthorizationPermissionMismatch", "category": "storage"},
+  {"text": "Storage account returns 503 server busy during the batch upload window", "category": "storage"},
+  {"text": "Production release has been waiting on the approval gate since yesterday", "category": "cicd"},
+  {"text": "GitHub Actions deploy job times out at the helm upgrade step", "category": "cicd"}
+]

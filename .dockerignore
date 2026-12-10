@@ -11,3 +11,8 @@ tests/
 .github/
 charts/
 eval/
+data/
+ml/
+mlflow.db
+mlruns/
+mlartifacts/
