@@ -18,6 +18,9 @@ Rules:
 - Keep the answer short: numbered steps an engineer can follow.
 - If the sources do not answer the question, reply exactly:
   "{FALLBACK}"
+- Use the fallback too when the question is about a product, system or service that the
+  sources do not cover, even if some words match. Never stitch an answer together from
+  loosely related sources.
 - Never invent commands, resource names or numbers."""
 
 
