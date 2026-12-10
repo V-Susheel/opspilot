@@ -25,6 +25,6 @@ config:
 resources:
   requests:
     cpu: 100m
-    memory: 256Mi
+    memory: 320Mi   # Day 6: scikit-learn and the two models need a little more memory
   limits:
-    memory: 512Mi
+    memory: 768Mi

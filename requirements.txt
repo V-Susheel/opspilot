@@ -5,3 +5,4 @@ fastapi>=0.115
 uvicorn[standard]>=0.30
 azure-identity>=1.19
 azure-monitor-opentelemetry>=1.6
+scikit-learn==1.9.1   # exact version: a model must be loaded by the same version that trained it

@@ -1,5 +1,5 @@
 [tool.pytest.ini_options]
-pythonpath = ["rag"]   # lets tests "import config", "import api" like the app does
+pythonpath = ["rag", "ml"]   # lets tests "import api" and "import train_triage" like the scripts do
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -10,4 +10,5 @@ target-version = "py312"
 select = ["E", "F", "I"]   # pycodestyle errors, pyflakes (bugs), import order
 
 [tool.ruff.lint.isort]
-known-first-party = ["config", "ask", "ingest", "api", "telemetry", "evaluate"]
+known-first-party = ["config", "ask", "ingest", "api", "telemetry", "evaluate", "mlmodels",
+                     "tracking", "simulate", "train_triage", "train_anomaly"]

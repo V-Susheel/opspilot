@@ -1,4 +1,5 @@
-# Test every change; on main, build and push the image, check answer quality, and deploy to AKS after approval.
+# Test every change; on main, train the ML models, build and push the image, check answer quality,
+# and deploy to AKS after approval.
 name: CI/CD
 
 on:
@@ -31,7 +32,7 @@ jobs:
         run: pip install -r requirements-dev.txt
 
       - name: Lint (ruff)
-        run: ruff check rag tests
+        run: ruff check rag ml tests
 
       - name: Unit tests (pytest)
         run: pytest -q
@@ -47,9 +48,9 @@ jobs:
       - name: Check the Docker image builds
         run: docker build -t opspilot-api:ci .
 
-  # ---------- Job 2: build and push. Only on main ----------
+  # ---------- Job 2: train models, then build and push. Only on main ----------
   build-push:
-    name: Build and push image
+    name: Train models, build and push image
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -72,7 +73,29 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Build and push to ACR
+      # ---- Day 6: train both models, record the runs in Azure ML, stop here if they are not good enough ----
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install training packages
+        run: pip install -r requirements-ml.txt
+
+      - name: Make the training data
+        run: python ml/simulate.py
+
+      - name: Train and check the triage model
+        env:
+          MLFLOW_TRACKING_URI: ${{ vars.MLFLOW_TRACKING_URI }}
+        run: python ml/train_triage.py
+
+      - name: Train and check the anomaly model
+        env:
+          MLFLOW_TRACKING_URI: ${{ vars.MLFLOW_TRACKING_URI }}
+        run: python ml/train_anomaly.py
+
+      - name: Build and push to ACR (the image now contains models/)
         env:
           ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
           TAG: ${{ steps.tag.outputs.tag }}
@@ -189,4 +212,5 @@ jobs:
           grep -q "identity (no keys)" health.txt || { echo "::error::/health does not report identity sign-in"; exit 1; }
           grep -q "$TAG" health.txt || { echo "::error::/health does not report version $TAG"; exit 1; }
           grep -q '"telemetry":"on"' health.txt || { echo "::error::/health reports telemetry off"; exit 1; }
-          echo "Smoke test passed: version $TAG is live, uses workload identity, and sends telemetry."
+          grep -q '"ml":"on"' health.txt || { echo "::error::/health reports the ML models are not loaded"; exit 1; }
+          echo "Smoke test passed: version $TAG is live, uses workload identity, sends telemetry, and has both ML models."
