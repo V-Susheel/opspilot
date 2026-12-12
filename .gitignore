@@ -23,3 +23,6 @@ models/*.joblib
 mlflow.db
 mlruns/
 mlartifacts/
+
+# Day 7: holds your email address; keep it out of the public repo
+infra-aws/terraform.tfvars

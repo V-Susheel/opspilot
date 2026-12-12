@@ -16,10 +16,20 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY rag/ .
 COPY models/ ./models/
 
-# 6. Run as a normal user, not root. A numeric ID lets Kubernetes verify it is not root.
+# 6. Day 7: AWS Lambda Web Adapter. Inside Lambda it turns Lambda events into normal HTTP calls to
+#    uvicorn; anywhere else (AKS, your laptop) it does not run at all. Same image, both clouds.
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
+ENV AWS_LWA_PORT=8000 \
+    AWS_LWA_READINESS_CHECK_PATH=/health
+
+# 7. The version shows on /health. The pipeline passes the commit; Helm on AKS may also set it.
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
+
+# 8. Run as a normal user, not root. A numeric ID lets Kubernetes verify it is not root.
 RUN useradd --create-home --uid 10001 appuser
 USER 10001
 
-# 7. Document the port and start the web server
+# 9. Document the port and start the web server
 EXPOSE 8000
 CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]

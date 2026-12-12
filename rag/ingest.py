@@ -1,4 +1,5 @@
 """Day 1 indexing: read runbooks -> split into chunks -> embed -> upload to Azure AI Search.
+Day 7: with OPSPILOT_CLOUD=aws the same chunks are embedded with Bedrock and stored in S3 Vectors.
 
 Run from the repo root:  python rag/ingest.py
 Safe to re-run: it deletes and rebuilds the index each time.
@@ -20,6 +21,7 @@ from azure.search.documents.indexes.models import (
     VectorSearchProfile,
 )
 
+import aws_backend
 import config
 
 RUNBOOK_DIR = pathlib.Path(__file__).resolve().parent.parent / "runbooks"
@@ -80,6 +82,13 @@ def build_index() -> SearchIndex:
 
 
 def main() -> None:
+    if config.CLOUD == "aws":
+        files = sorted(RUNBOOK_DIR.glob("*.md"))
+        chunks = [chunk for path in files for chunk in chunk_runbook(path)]
+        print(f"Read {len(files)} runbooks -> {len(chunks)} chunks")
+        aws_backend.ingest(chunks)
+        return
+
     credential = config.search_credential()
     index_client = SearchIndexClient(config.SEARCH_ENDPOINT, credential)
 

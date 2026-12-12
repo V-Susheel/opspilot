@@ -16,3 +16,5 @@ ml/
 mlflow.db
 mlruns/
 mlartifacts/
+infra-aws
+scripts

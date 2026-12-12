@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (it is ignored by Git) and fill in your values.
+suffix      = "sv1201"
+github_repo = "V-Susheel@43990210/opspilot@1474900745" # same value as infra/terraform.tfvars
+alert_email = "you@example.com"
+
+# Leave false for the first apply. Set to true after the first image is pushed (Step 4).
+deploy_function = false
