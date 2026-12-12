@@ -13,6 +13,7 @@ import json
 
 import boto3
 from botocore.config import Config
+
 import config
 
 _clients: dict = {}
