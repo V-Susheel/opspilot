@@ -1,6 +1,9 @@
 """Shared settings and helpers. Reads everything from .env (laptop) or environment variables (container).
 
-Keys are optional:
+Day 7: OPSPILOT_CLOUD picks the cloud. "azure" (the default) uses Azure OpenAI + Azure AI Search;
+"aws" uses Amazon Bedrock + S3 Vectors through aws_backend.py, and the Azure settings are not needed.
+
+Keys are optional (Azure):
 - If AZURE_OPENAI_API_KEY / SEARCH_ADMIN_KEY are set (your laptop), they are used.
 - If they are empty (AKS), the app signs in with its Entra ID identity instead (workload identity).
 """
@@ -27,16 +30,30 @@ def optional(name: str) -> str:
     return "" if value.startswith("<") else value
 
 
-AZURE_OPENAI_ENDPOINT = require("AZURE_OPENAI_ENDPOINT")
-AZURE_OPENAI_API_KEY = optional("AZURE_OPENAI_API_KEY")
-CHAT_DEPLOYMENT = require("CHAT_DEPLOYMENT")
-EMBEDDING_DEPLOYMENT = require("EMBEDDING_DEPLOYMENT")
+CLOUD = os.getenv("OPSPILOT_CLOUD", "azure").strip().lower()
+if CLOUD not in ("azure", "aws"):
+    raise SystemExit(f"OPSPILOT_CLOUD must be 'azure' or 'aws', not '{CLOUD}'")
+_azure_setting = require if CLOUD == "azure" else optional  # on AWS the Azure settings may be missing
 
-SEARCH_ENDPOINT = require("SEARCH_ENDPOINT")
+# ---------- Azure (Days 1-6) ----------
+AZURE_OPENAI_ENDPOINT = _azure_setting("AZURE_OPENAI_ENDPOINT")
+AZURE_OPENAI_API_KEY = optional("AZURE_OPENAI_API_KEY")
+CHAT_DEPLOYMENT = _azure_setting("CHAT_DEPLOYMENT")
+EMBEDDING_DEPLOYMENT = _azure_setting("EMBEDDING_DEPLOYMENT")
+
+SEARCH_ENDPOINT = _azure_setting("SEARCH_ENDPOINT")
 SEARCH_ADMIN_KEY = optional("SEARCH_ADMIN_KEY")
 SEARCH_INDEX = os.getenv("SEARCH_INDEX", "runbooks")
 
-EMBEDDING_DIMENSIONS = 1536  # text-embedding-3-small returns 1,536 numbers per text
+# ---------- AWS (Day 7) ----------
+AWS_REGION = os.getenv("AWS_REGION", "us-east-2")  # Lambda sets AWS_REGION by itself
+BEDROCK_CHAT_MODEL = os.getenv("BEDROCK_CHAT_MODEL", "us.amazon.nova-2-lite-v1:0")
+BEDROCK_EMBED_MODEL = os.getenv("BEDROCK_EMBED_MODEL", "amazon.titan-embed-text-v2:0")
+VECTOR_BUCKET = os.getenv("VECTOR_BUCKET", "")
+VECTOR_INDEX = os.getenv("VECTOR_INDEX", "runbooks")
+
+# text-embedding-3-small returns 1,536 numbers per text; Titan Text Embeddings V2 returns 1,024
+EMBEDDING_DIMENSIONS = 1536 if CLOUD == "azure" else 1024
 TOP_K = 3                    # how many chunks to send to the chat model
 
 _credential = None
@@ -56,8 +73,13 @@ def azure_credential():
     return _credential
 
 
-def openai_client() -> OpenAI:
-    """Azure OpenAI 'v1' API: the standard OpenAI SDK pointed at your Foundry resource."""
+def openai_client() -> OpenAI | None:
+    """Azure OpenAI 'v1' API: the standard OpenAI SDK pointed at your Foundry resource.
+
+    On AWS there is no OpenAI client (Bedrock is called from aws_backend.py), so this returns None.
+    """
+    if CLOUD == "aws":
+        return None
     base_url = AZURE_OPENAI_ENDPOINT.rstrip("/") + "/openai/v1/"
     if AZURE_OPENAI_API_KEY:
         return OpenAI(base_url=base_url, api_key=AZURE_OPENAI_API_KEY)
@@ -73,6 +95,8 @@ def search_credential():
 
 
 def auth_mode() -> str:
+    if CLOUD == "aws":
+        return "aws iam role (no keys)"
     return "keys" if AZURE_OPENAI_API_KEY else "identity (no keys)"
 
 

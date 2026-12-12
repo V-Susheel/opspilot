@@ -1,7 +1,8 @@
 """Day 5: answer-quality check. Runs real questions through retrieve() and answer() and scores them.
 
 Run from the repo root:  python rag/evaluate.py
-Needs Azure access: your .env keys on a laptop, or the pipeline's OIDC sign-in in GitHub Actions.
+Needs cloud access: on Azure your .env keys or az login; on AWS (OPSPILOT_CLOUD=aws) your aws login.
+In GitHub Actions both pipelines sign in with OIDC.
 Exits with code 1 if quality is below the thresholds, which fails the pipeline job.
 """
 import json

@@ -1,0 +1,109 @@
+# Day 7: the same app on AWS. On every merge to main: check answer quality against Bedrock + S3 Vectors,
+# then train the models, build the image, push it to ECR and update the Lambda function (after approval).
+# Runs next to ci-cd.yml (Azure). Skipped until the AWS_ROLE_ARN variable exists, so it never fails early.
+name: AWS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write        # lets the job ask GitHub for an OIDC token, which AWS swaps for temporary keys
+
+env:
+  AWS_REGION: us-east-2  # Ohio: the Region your organization allows for these services
+  FUNCTION_NAME: opspilot-api
+
+jobs:
+  # ---------- Job 1: answer quality on AWS (Day 5's check, now against Bedrock) ----------
+  eval:
+    name: Answer quality check (AWS)
+    if: vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    env:
+      OPSPILOT_CLOUD: aws
+      VECTOR_BUCKET: ${{ vars.AWS_VECTOR_BUCKET }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Sign in to AWS (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Ask the real questions and score the answers
+        run: python rag/evaluate.py
+
+  # ---------- Job 2: train, build, push, deploy. Waits for approval ----------
+  deploy:
+    name: Deploy to Lambda
+    needs: eval
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # Same training and quality bars as the Azure pipeline. Runs are tracked in a local file here;
+      # the Azure pipeline keeps the shared history in Azure ML.
+      - name: Train and check both models
+        run: |
+          pip install -r requirements-ml.txt
+          python ml/simulate.py
+          python ml/train_triage.py
+          python ml/train_anomaly.py
+
+      - name: Sign in to AWS (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the image
+        id: image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          TAG="${GITHUB_SHA::7}"
+          IMAGE="$REGISTRY/opspilot-api:$TAG"
+          # Lambda accepts only a plain Docker image manifest: no provenance or SBOM attestations
+          docker build --provenance=false --sbom=false --build-arg APP_VERSION="$TAG" -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Point the Lambda function at the new image
+        run: |
+          aws lambda update-function-code --function-name "$FUNCTION_NAME" \
+            --image-uri "${{ steps.image.outputs.image }}" --query LastUpdateStatus --output text
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION_NAME"
+
+      - name: Smoke test (signed request to the function URL)
+        env:
+          TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          export OPSPILOT_AWS_URL=$(aws lambda get-function-url-config --function-name "$FUNCTION_NAME" \
+            --query FunctionUrl --output text)
+          python scripts/aws_call.py health | tee health.json
+          grep -q "\"version\": \"$TAG\"" health.json || { echo "::error::/health does not report version $TAG"; exit 1; }
+          grep -q '"auth": "aws iam role' health.json || { echo "::error::not using the IAM role"; exit 1; }
+          grep -q '"ml": "on"' health.json || { echo "::error::ML models not loaded"; exit 1; }
+          echo "Smoke test passed: version $TAG is live on Lambda, signed in with its IAM role, with both ML models."

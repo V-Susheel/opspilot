@@ -1,5 +1,8 @@
 """Day 1 answering: question -> embed -> hybrid search -> chat model answers from sources only.
 
+Day 7: with OPSPILOT_CLOUD=aws the same two steps run on AWS (aws_backend.py). Everything that
+calls retrieve() and answer() (the API, the quality check) works on both clouds unchanged.
+
 Run from the repo root:  python rag/ask.py "VMSS instances unhealthy in East US, what do I check?"
 """
 import sys
@@ -7,6 +10,7 @@ import sys
 from azure.search.documents import SearchClient
 from azure.search.documents.models import VectorizedQuery
 
+import aws_backend
 import config
 
 FALLBACK = "I don't have a runbook for that. Escalate to the owning team."
@@ -14,11 +18,14 @@ FALLBACK = "I don't have a runbook for that. Escalate to the owning team."
 SYSTEM_PROMPT = f"""You are OpsPilot, an assistant for on-call cloud engineers.
 Rules:
 - Answer ONLY from the numbered sources in the user message.
-- Cite the source number after each step, like [1] or [2].
+- If the sources describe the problem in the question (the same error, symptom or service),
+  answer from them, even when the question uses different words.
+- End every step with its source number in square brackets, exactly like [1] or [2].
+  One number per bracket: write [1][2], never [1, 2], (1) or "Source 1".
 - Keep the answer short: numbered steps an engineer can follow.
-- If the sources do not answer the question, reply exactly:
+- Only if the sources do not describe the problem, reply exactly:
   "{FALLBACK}"
-- Use the fallback too when the question is about a product, system or service that the
+- Use the fallback when the question is about a product, system or service that the
   sources do not cover, even if some words match. Never stitch an answer together from
   loosely related sources.
 - Never invent commands, resource names or numbers."""
@@ -26,6 +33,8 @@ Rules:
 
 def retrieve(question: str, client) -> list[dict]:
     """Hybrid search: keyword match on the text + vector match on the meaning."""
+    if config.CLOUD == "aws":
+        return aws_backend.retrieve(question)
     vector = config.embed(client, [question])[0]
     search_client = SearchClient(config.SEARCH_ENDPOINT, config.SEARCH_INDEX, config.search_credential())
     results = search_client.search(
@@ -44,11 +53,14 @@ def answer(question: str, chunks: list[dict], client) -> tuple[str, int]:
     sources = "\n\n".join(
         f"[{n}] {c['source']} ({c['section']})\n{c['content']}" for n, c in enumerate(chunks, start=1)
     )
+    user_message = f"Sources:\n{sources}\n\nQuestion: {question}"
+    if config.CLOUD == "aws":
+        return aws_backend.chat(SYSTEM_PROMPT, user_message)
     response = client.chat.completions.create(
         model=config.CHAT_DEPLOYMENT,  # your deployment name, not the model name
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": f"Sources:\n{sources}\n\nQuestion: {question}"},
+            {"role": "user", "content": user_message},
         ],
     )
     return response.choices[0].message.content, response.usage.total_tokens
